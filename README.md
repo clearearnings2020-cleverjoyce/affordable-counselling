@@ -69,6 +69,4 @@ Node 22.12+ or 24. Run npm test from the repository root. No npm dependencies ar
 ## Official documentation
 
 - [Git builds](https://developers.cloudflare.com/workers/ci-cd/builds/) and [custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
-- [Email setup](https://developers.cloudflare.com/email-service/get-started/send-emails/), [subdomains](https://developers.cloudflare.com/email-service/configuration/subdomains/) and [verified destinations](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)
-- [Turnstile plans](https://developers.cloudflare.com/turnstile/plans/) and [server validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
-- [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) and [limits](https://developers.cloudflare.com/workers/platform/limits/)
+Initial Cloudflare Worker deployment.
