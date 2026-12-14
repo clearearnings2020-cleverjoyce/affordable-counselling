@@ -1,1 +1,1 @@
-{"name":"affordable-counselling","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js"}}
+{"name":"affordable-counselling","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node build.mjs && node --test tests/*.test.mjs","deploy":"npx wrangler@4 deploy"},"engines":{"node":">=22"}}

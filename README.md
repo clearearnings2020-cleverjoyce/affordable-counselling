@@ -1,274 +1,74 @@
-# Affordable Counselling — Gentle Beginnings
+# Affordable Counselling with Donna
 
-GitHub + Cloudflare Pages launch guide • prepared 3 November 2026
+The complete floral website for affordablecounselling.co.uk. Use **Cloudflare Workers with Static Assets**, connected to GitHub. There is no separate Pages project, database, external form service or paid form subscription. The Worker serves the site, validates Turnstile and emails a single verified destination using Cloudflare Email Service. It does not send automatic replies to visitors.
 
-A buildless HTML/CSS/JavaScript website with a Cloudflare Pages Function for contact enquiries. No WordPress, database, paid theme or build framework is required. This is source code and setup instructions; no accounts, mailbox, DNS records or live deployment have been created for you.
+## 1. Prepare the accounts
 
-The design follows the original Gentle Beginnings green/cream palette, headline, affordability band and three-step journey. A lightweight botanical illustration replaces the mock-up’s illustrative room photo. Replace it with a genuine photograph of Donna’s room when available. No invented reviews, qualifications, membership numbers or fee amounts have been added.
+1. Extract the ZIP. Use a dedicated GitHub repository, preferably private. In an existing repository create a branch first and keep a copy of any existing work. Upload the **contents** of this folder. At the repository root you should see README.md, settings.json, package.json, wrangler.jsonc, build.mjs, worker.mjs, site/ and tests/. Do not upload the ZIP itself or put these inside another folder. Keep .gitignore if using Git. No credentials belong in the repository.
+2. Use the Cloudflare account that manages DNS for affordablecounselling.co.uk. Cloudflare Email Service requires Cloudflare DNS. If migrating nameservers, first record and verify every existing DNS entry, especially mail, SPF, DKIM and DMARC. Leave current website records alone until cutover. Confirm info@affordablecounselling.co.uk can receive **and reply**. The website does not create a mailbox.
+3. In Cloudflare, open Compute → Email Service → Email Sending → Onboard Domain. Set up **notify.affordablecounselling.co.uk** as the sending subdomain. Review the proposed authentication and bounce records, then wait for verification. The sender is website@notify.affordablecounselling.co.uk. Do not replace the main domain’s MX records or enable incoming Email Routing just to send mail.
+4. In Email Service → Destination Addresses add Donna’s actual private receiving mailbox and click the verification email. Use the real inbox behind any forwarding alias, with access limited to Donna. Enable two-step verification. Sending to a verified destination is free under the current Workers Free terms. If your account does not offer sending yet, leave the form disabled and use the email link while resolving availability. No paid upgrade is required for the email link.
 
-## 1. What you are setting up
+## 2. Connect the repository for testing
 
-| Service | Purpose |
-|---|---|
-| GitHub private repository | Stores and versions the website source |
-| Cloudflare DNS + Pages | Domain DNS, HTTPS and website hosting |
-| Cloudflare Pages Function | Validates contact forms on the server |
-| Cloudflare Turnstile | Helps reject automated spam |
-| Resend | Delivers form notifications to Donna |
-| Purelymail (or Zoho) | Donna’s inbox and normal outgoing replies |
-
-Cloudflare Pages, low-volume Functions, Turnstile and Resend have free tiers. Purelymail’s simple plan is US$10/year, subject to its usage policy and any applicable taxes/currency charges. Domain renewal is additional. Check the providers’ current terms at signup. This guide uses Purelymail as a concrete low-cost mailbox route; Zoho can replace it without changing the website code.
-
-Website mail flow: visitor submits → Cloudflare verifies → Resend sends → Donna receives in her mailbox → Donna clicks Reply. The From address belongs to your verified website sending domain; Reply-To is the enquirer. The visitor cannot choose another notification recipient. There is no automatic email to the visitor in this version and no website message database.
-
-## 2. Extract the files
-
-Unzip the download on your computer. Open the `affordable-counselling` folder. Its contents belong at the TOP LEVEL of your GitHub repository, rather than inside another nested folder.
-
-| File/folder | Purpose |
-|---|---|
-| `public/index.html` | Homepage and contact form |
-| `public/styles.css` | Responsive styling |
-| `public/app.js` | Form submission and success/error handling |
-| `public/config.js` | Public Turnstile site key |
-| `public/assets/botanical.svg` | Local botanical artwork |
-| `public/privacy.html` | Privacy notice draft to complete |
-| `public/_headers` | Security headers and temporary noindex |
-| `public/_routes.json` | Runs Functions only for `/api/*` |
-| `public/robots.txt`, `sitemap.xml` | Search engine configuration |
-| `functions/api/contact.js` | Server-side email handler |
-| `tests/contact.test.js` | Automated handler checks |
-| `package.json` | Enables the test command; no dependencies |
-
-Only `public` is published as static content. The `functions` folder MUST remain beside `public` at the repository root. Do not upload only the HTML file: the form, styles and security depend on the accompanying files.
-
-## 3. Review the content before launch
-
-1. Check Donna’s name, adult age range, online and Herne Bay availability, and description of her qualification.
-2. The Fees section currently asks people to enquire. Add the agreed price, session length and reduced-rate terms when confirmed. The old £20–£40 discussion has not been treated as a final fee policy.
-3. Add a realistic reply timescale to the contact section and success text in `public/app.js` if Donna can commit to one.
-4. Complete every bracketed item in `public/privacy.html`, then remove the yellow draft paragraph. Confirm the legal business identity, enquiry retention period, processing basis, arrangements for any sensitive information disclosed, provider details and international processing arrangements. This draft does not establish compliance by itself.
-5. Ask only for brief initial enquiries; use a separate suitable process for detailed client intake and records. The optional message field still means sensitive details could be volunteered.
-6. Decide who can access Donna’s mailbox and enable two-factor authentication on the business accounts. Avoid putting real enquiries in GitHub, screenshots, debugging logs or analytics.
-7. No analytics or advertising pixels are installed. If adding them later, reassess the privacy and consent arrangements.
-
-The form starts disabled and the site asks search engines not to index it. These are staging safeguards, NOT access control: a deployed Pages URL is public unless you separately protect it.
-
-## 4. Put the domain’s DNS on Cloudflare
-
-1. Sign in to https://dash.cloudflare.com/ and add `affordablecounselling.co.uk` as a domain/site. Choose the Free DNS plan.
-2. Let Cloudflare scan existing DNS records. Compare its imported records with your current DNS provider. Preserve existing email MX, TXT, verification and other service records that are still needed.
-3. If DNSSEC is active at your old provider, follow Cloudflare’s DNSSEC migration instructions before changing nameservers; a stale DS record can break the domain. Re-enable correctly after migration.
-4. Cloudflare supplies two authoritative nameservers. Copy the EXACT names shown in your account.
-5. At the company where you registered the domain, open the domain’s nameserver settings. Replace the old nameservers with those two Cloudflare nameservers.
-6. Wait until Cloudflare shows the domain as Active. DNS changes may take time to propagate.
-7. You do NOT need to transfer the domain registration to Cloudflare. Continue renewing it with your registrar.
-
-Official DNS setup: https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/
-
-## 5. Create Donna’s business mailbox
-
-Purelymail route:
-
-1. Go to https://purelymail.com/ and create the account. Select the appropriate simple pricing option after reviewing the current terms.
-2. In its domain setup area, add `affordablecounselling.co.uk`.
-3. Copy the exact verification, MX, SPF and DKIM records from the provider’s setup screen into Cloudflare → your domain → DNS → Records. Follow the provider’s priorities and names exactly. Do not guess record values.
-4. Replace obsolete root-domain MX records only when you are ready to switch receiving mail. If there is already working email, arrange its migration first.
-5. Mail-related CNAME records should be DNS-only where the provider requires it; MX and TXT records are not proxied.
-6. Ensure there is only ONE SPF TXT record at each hostname. Merge authorised senders if necessary rather than creating duplicate SPF records. Configure DMARC according to the provider guidance and check delivery before tightening enforcement.
-7. Complete domain verification and create one mailbox, for example `info@affordablecounselling.co.uk`.
-8. If wanted, add `help@` and `donna@` as aliases delivering to that mailbox. Configure and test any alias used as a sending identity; receiving aliases alone do not prove sending is configured.
-9. Open the provider’s webmail and send a test to your personal email. Reply from the personal account. Verify both directions and spam folders.
-10. Add the mailbox to Donna’s phone or Outlook using the exact IMAP/SMTP settings from the provider. Use IMAP to keep devices synchronised.
-
-Do not enable Cloudflare Email Routing on the root domain when Purelymail or Zoho owns the root MX records. Competing root MX configurations can misroute incoming mail.
-
-Zoho alternative: https://www.zoho.com/mail/zohomail-pricing.html — free plan availability depends on data centre; it lacks normal IMAP/POP access. Use Zoho’s own interface if choosing that plan. If using Zoho, replace the mailbox provider reference in the privacy notice.
-
-## 6. Create the GitHub repository
-
-1. Sign in to https://github.com/.
-2. Create a new repository called `affordable-counselling`. Private is suitable. Select a README if GitHub needs an initial commit; replace it with this one during upload.
-3. Select Add file → Upload files. Drag in the CONTENTS of the extracted `affordable-counselling` folder, including `public`, `functions`, `tests`, `package.json` and this README. Ensure `.gitignore` is also included if your operating system hides it.
-4. Commit to `main` with a message such as `Add Gentle Beginnings website`.
-5. Check that you can see `public/index.html` and `functions/api/contact.js` in the expected folders.
-6. Do not turn on GitHub Pages. GitHub stores the code; Cloudflare Pages hosts and runs it.
-
-Git users can instead initialise this folder locally and push to a new empty repository:
-
-```bash
-git init
-git add .
-git commit -m "Add Gentle Beginnings website"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/affordable-counselling.git
-git push -u origin main
-```
-
-Replace YOUR-USERNAME. Never commit API keys, `.env` or `.dev.vars` files.
-
-## 7. Connect Cloudflare Pages to GitHub
-
-1. In Cloudflare, open Workers & Pages.
-2. Choose Create application and the Pages/Git import route (wording may vary). Choose Import an existing Git repository / Connect to Git.
-3. Connect GitHub and authorise access to only the repository needed.
-4. Select `affordable-counselling`.
-5. Use these build settings:
+In Cloudflare Workers & Pages create a **Worker** by importing the GitHub repository. Select the production branch (usually main). Set the Worker name to **affordable-counselling**, matching wrangler.jsonc.
 
 | Setting | Value |
-|---|---|
-| Project name | `affordable-counselling` or an available name |
-| Production branch | `main` |
-| Framework preset | None |
-| Build command | `exit 0` |
-| Build output directory | `public` |
-| Root directory | Leave blank (repository root) |
+| --- | --- |
+| Root | Repository root |
+| Build command | npm test |
+| Deploy command | npx wrangler@4 deploy |
+| Node | 22 or 24 (set NODE_VERSION to 22 if needed) |
+| Output | Managed by wrangler.jsonc. No Pages output field. |
 
-6. Deploy. Cloudflare should discover `functions/api/contact.js` automatically.
-7. Open the exact `https://YOUR-PROJECT.pages.dev` address Cloudflare supplies. Do not assume the project name was available.
-8. Check the homepage, navigation, FAQ expansion and privacy page. At this point the form is intentionally unavailable.
+The build creates public/ from site/ and settings.json and runs the tests. Wrangler also regenerates public/ on deployment. Never edit public/ directly. Leave live false. Note the actual hostname, e.g. affordable-counselling.YOUR-SUBDOMAIN.workers.dev. This test URL is internet accessible. The noindex setting discourages indexing but is not access control. Use only approved public details and dummy enquiries. Use Cloudflare Access if the test must be private.
 
-Use Git integration, not dashboard drag-and-drop of the static folder: the server Function must be deployed as well.
+## 3. Enable the form
 
-Official references:
-- https://developers.cloudflare.com/pages/get-started/git-integration/
-- https://developers.cloudflare.com/pages/configuration/build-configuration/
-- https://developers.cloudflare.com/pages/functions/get-started/
+1. Create a free **Managed** Turnstile widget. Add the exact Worker hostname, affordablecounselling.co.uk and www.affordablecounselling.co.uk without https or paths. Leave pre-clearance off. Put the **public site key** in turnstileSiteKey in settings.json. Keep the secret key out of GitHub.
+2. On the Worker, open Settings → Variables and Secrets. Add these two encrypted **runtime secrets**, not build variables. Save and deploy the changes.
 
-## 8. Connect the real domain and HTTPS
+| Secret name | Value |
+| --- | --- |
+| TURNSTILE_SECRET | Secret from the same Turnstile widget |
+| CONTACT_TO | Verified receiving mailbox from step 1, without display name |
 
-1. Open the Pages project → Custom domains → Set up a custom domain.
-2. Add `affordablecounselling.co.uk` and follow the prompts. With the zone active in the same account, Cloudflare can create the required DNS record.
-3. Add `www.affordablecounselling.co.uk` through the same Custom domains screen.
-4. Wait for both domain statuses and certificates to become Active. Confirm both open over HTTPS.
-5. Do not manually add only a CNAME without registering the hostname in Pages first.
-6. Optionally redirect `www` to the root domain using Cloudflare’s redirect rules. Keep the rule scoped to the `www` hostname, preserving path and query string; do not redirect the root domain to itself.
-7. Enable Always Use HTTPS for the zone once certificates are active. Do not use Flexible SSL as a workaround for errors.
+3. In settings.json keep live false while testing. Commit the site key. Confirm the new deployment finishes. With a blank site key the form is intentionally hidden. If required secrets are absent, the server refuses requests. No API key is required for the EMAIL binding.
+4. Open the workers.dev address. Enter dummy details and a safe email you control, tick consent, complete the check and submit once. Verify the actual email arrives, including in junk. Compose a **new** email to the visitor’s address in the notification, using the practice account. Replying to the notification would target the website sender. Test the direct mail link separately. A successful form response means Cloudflare accepted the request, not guaranteed inbox delivery.
+5. Check the enquiry on mobile and desktop, the menu, keyboard navigation, FAQ panels, every footer link and the error page. Try sending without consent. If blocked, check the exact hostname, matching Turnstile keys, sending domain, EMAIL binding, verified recipient and secrets. Check Email Service activity without logging request bodies. Avoid repeated retries if delivery is uncertain.
 
-Official reference: https://developers.cloudflare.com/pages/configuration/custom-domains/
+## 4. Complete the public information
 
-## 9. Set up Resend for website notifications
+Edit settings.json using plain text inside the quotation marks. Every field here is **public**. Never add client information, private keys or an unpublished personal address.
 
-1. Create an account at https://resend.com/.
-2. Add a sending domain: `forms.affordablecounselling.co.uk`. Using a subdomain separates the form’s delivery configuration from Donna’s normal mailbox.
-3. Copy the exact DNS records shown by Resend into Cloudflare. These can include DKIM TXT and bounce/return-path SPF and MX records at subdomains.
-4. Leave the root-domain MX records for Donna’s mailbox in place. Do not enable Resend inbound receiving for the root domain.
-5. Wait until the sending domain is verified.
-6. Create a sending-only API key, restricted to this sending domain if available. Store it in your password manager; it goes in Cloudflare secrets, not GitHub.
-7. Use `Affordable Counselling Website <website@forms.affordablecounselling.co.uk>` as CONTACT_FROM and `info@affordablecounselling.co.uk` as CONTACT_TO.
-8. Turn off open/click tracking for these enquiry notifications. Review the provider’s retention and processing settings for the privacy notice.
+| Field | What to enter |
+| --- | --- |
+| controller | Donna’s full legal name or the correct entity responsible for the practice |
+| businessAddress | Agreed public business contact address suitable for legal notices |
+| mailProvider | Actual mailbox and forwarding provider names |
+| transferDetails | A full sentence explaining actual overseas processing, safeguards and how to obtain a copy, checked against provider agreements |
+| sessionDetails | A complete sentence covering who can attend, appointment length, location or online format, availability and access |
+| retentionDays | Agreed deletion interval for unsuccessful enquiries. 90 is a proposed policy, not an automated deletion setting or statutory period |
+| reviewDate | Date Donna approves the notice. Update when the wording changes |
+| turnstileSiteKey | Public widget key only |
+| live | false until testing and sign-off, then true without quotes |
 
-Resend will accept sends only to permitted recipients until the domain/account setup is complete. Successful API acceptance means queued for delivery, not guaranteed inbox arrival. Monitor delivery failures/bounces in Resend.
+Read LAUNCH-CHECKLIST.md before switching. Edit homepage wording in site/index.html and legal pages in build.mjs. Search the whole repository if changing fees, domain or public email. To change the notification recipient, update the verified destination and CONTACT_TO only.
 
-Official reference: https://resend.com/docs/api-reference/emails/send-email
+## 5. Connect the domain when ready
 
-## 10. Create the Turnstile widget
+1. With live still false, finish the test above. Have the final settings change ready. Under Worker → Settings → Domains & Routes, add **affordablecounselling.co.uk** and **www.affordablecounselling.co.uk** as Custom Domains when you are ready to switch. Check conflicts with existing web records first. Preserve mail records. Wait for HTTPS. The Worker redirects www to the main address.
+2. Immediately commit live true and wait for a successful deployment. While false, form submissions are accepted only on the workers.dev test host. While true, only the main production domain accepts submissions and the workers.dev landing page redirects there. The build rejects missing entries in live mode.
+3. Repeat the inbox test from the real domain and verify the privacy page, www redirect, /robots.txt and /sitemap.xml. Submit the sitemap to Google Search Console if desired. Turn off any unnecessary analytics, injected scripts and email address obfuscation. Keep Turnstile active.
+4. If contact delivery fails, set turnstileSiteKey to an empty string and live to false for a temporary email-only, noindex build, or roll back to a previously tested Worker version. Revert the corresponding GitHub change so it stays fixed.
 
-1. In Cloudflare, open Turnstile → Add widget.
-2. Name it `Affordable Counselling contact`.
-3. Add these allowed hostnames, without `https://` or paths:
-   - `affordablecounselling.co.uk`
-   - `www.affordablecounselling.co.uk`
-   - The exact `YOUR-PROJECT.pages.dev` hostname if you will test there.
-4. Choose Managed mode. Leave optional pre-clearance off for this simple form.
-5. Copy the public Site Key into `public/config.js`, replacing `REPLACE_WITH_TURNSTILE_SITE_KEY` and retaining the quotation marks.
-6. Keep the Secret Key private. Add it in the next step.
-7. Commit the public site-key change to GitHub. It is safe for the Site Key to be public; the Secret Key is not.
+## Local maintenance
 
-The server verifies the token, expected `contact` action and exact hostname. Do not use test keys on the live site.
+Node 22.12+ or 24. Run npm test from the repository root. No npm dependencies are required for the tests. For a local visual check run node build.mjs then npx wrangler@4 dev. Real submissions are blocked on localhost. Tests use mocked verification and mail. Keep secrets in Cloudflare. Review usage limits, provider terms and failed deliveries periodically. All requests currently pass through the Worker for hostname redirects, so account quotas apply.
 
-Official reference: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
+## Official documentation
 
-## 11. Add the Cloudflare variables and secrets
-
-Open the Pages project → Settings → Variables and Secrets (or Functions / environment variables, depending on the dashboard version). Select the Production environment.
-
-| Name | Type | Value |
-|---|---|---|
-| `RESEND_API_KEY` | Secret/encrypted | Your Resend sending key |
-| `TURNSTILE_SECRET_KEY` | Secret/encrypted | Your Turnstile secret |
-| `CONTACT_TO` | Text | `info@affordablecounselling.co.uk` |
-| `CONTACT_FROM` | Text | `Affordable Counselling Website <website@forms.affordablecounselling.co.uk>` |
-| `ALLOWED_ORIGINS` | Text | See below |
-| `CONTACT_ENABLED` | Text | `false` initially; change to `true` after completing the privacy notice and mailbox setup |
-
-ALLOWED_ORIGINS is a comma-separated list with no trailing slashes:
-
-```text
-https://affordablecounselling.co.uk,https://www.affordablecounselling.co.uk,https://YOUR-PROJECT.pages.dev
-```
-
-Replace YOUR-PROJECT with the actual Pages hostname, or omit that entry if testing only on the real domain. No wildcards. The allowed origins and Turnstile allowed hostnames must agree.
-
-After saving variables/secrets, trigger a fresh production deployment (Deployments → retry/redeploy, or make a GitHub commit). Existing deployments do not automatically acquire every configuration change. If only a Preview environment was configured, the production form will remain unavailable. Leave arbitrary branch-preview deployments disabled for enquiries unless separately configured and approved for that hostname.
-
-Official reference: https://developers.cloudflare.com/pages/functions/bindings/
-
-## 12. Test end to end before promoting
-
-1. Complete the privacy notice and verify the business inbox works.
-2. Set CONTACT_ENABLED to `true` and redeploy.
-3. Visit the actual HTTPS website. Complete the form with your own test name/email, with a short non-sensitive test message. Do not use real client details.
-4. Confirm the submit button becomes available after the security check.
-5. Send once. Check that the page reports submission and does not erase details on an error.
-6. Verify the notification actually arrives in Donna’s mailbox, not only in Resend’s Sent list. Check spam/junk.
-7. Click Reply in Donna’s mailbox. The To field must show YOUR test email, not `website@forms...`. Send the reply and verify its sender is the business address and that you receive it.
-8. Test telephone preference: the form must require a number if telephone is chosen.
-9. Check the website on a phone and desktop, including the form, privacy link and FAQ accordions. Use keyboard Tab navigation as well.
-10. Confirm direct emails to `info@` and any aliases work independently of the form.
-11. Test a provider failure on a staging configuration (for example a temporary invalid key): the form should show a failure, never a false success. Restore the key and redeploy before launch.
-12. Run `npm test` with Node 20+ if you want to repeat the included automated checks. They use mocked providers and do not send real email.
-
-The supplied handler passed 10 automated checks for origin restrictions, disabled configuration, validation, payload limits, honeypot, invalid captcha, hostname validation, reply routing and provider failure. The desktop page and FAQ were also checked in a browser. Live Cloudflare/Turnstile/Resend delivery requires your configured accounts and has not been tested here. Test mobile layout on your device before launch.
-
-## 13. Enable indexing and promote
-
-1. Remove `X-Robots-Tag: noindex, nofollow` from `public/_headers`.
-2. Replace `public/robots.txt` with:
-
-```text
-User-agent: *
-Allow: /
-Sitemap: https://affordablecounselling.co.uk/sitemap.xml
-```
-
-3. Remove the `<meta name="robots" content="noindex">` line from the completed privacy page if you want it indexed.
-4. Commit these changes and verify the new production deployment. Check the sitemap opens.
-5. Register the domain in Google Search Console, add its TXT verification record in Cloudflare, and submit `sitemap.xml`.
-6. Set up Google Business Profile if the face-to-face practice meets Google’s eligibility criteria. Use consistent business details and a real photograph.
-7. Consider adding agreed fees, Donna’s genuine portrait and verified professional register details before buying advertising.
-8. Keep raw enquiry text, email addresses and health information out of Google Analytics or advertising events. This starter includes no such integrations.
-
-## 14. Everyday administration
-
-Donna reads and replies to enquiries in her business inbox. No website dashboard is required. Create inbox folders such as New enquiries / Replied / Closed if helpful. Apply the agreed retention policy, including sent mail and provider-held copies where relevant.
-
-For site edits: change files in GitHub → commit to `main` → Cloudflare deploys automatically. For configuration/secrets: change them in Cloudflare → redeploy. For a bad code release: revert the GitHub commit or use Pages’ rollback option, then align the repository with the intended version.
-
-Send a test enquiry periodically and after DNS, mailbox or form changes. Check Resend delivery status if expected messages are missing. Turnstile reduces automated spam but is not a full per-person rate limiter; if abuse occurs, add a Cloudflare rate-limiting control appropriate to your plan and avoid logging message bodies. Use a sending key restricted to the one domain.
-
-## Troubleshooting
-
-| Symptom | Check |
-|---|---|
-| Homepage 404 | Output directory must be `public`; `public/index.html` must exist |
-| Form unavailable before security widget | Replace the site key in `public/config.js` and redeploy |
-| Form says temporarily unavailable | Production secrets/variables missing, CONTACT_ENABLED not `true`, or deployment not refreshed |
-| Security check fails | Real key pair, allowed hostname, matching action and origin |
-| `/api/contact` returns 404 | `functions/api/contact.js` must be at repository root alongside `public`; deploy with Git integration |
-| 403 on form | ALLOWED_ORIGINS must include the exact HTTPS origin used |
-| Submission accepted but no inbox message | Resend delivery/bounce status, mailbox spam rules, MX and sender authentication |
-| Donna’s replies go to wrong address | Inspect Reply-To in notification; do not change it to the website sender |
-| Business email stopped after DNS change | Restore intended mailbox provider root MX/SPF/DKIM; remove conflicting root routing configuration |
-| Domain 522 / certificate pending | Associate domain in Pages first, then check DNS, conflicting records and restrictive CAA entries |
-| Site not appearing in Google | Remove staging noindex/robots block and request indexing; inclusion is not immediate or guaranteed |
-
-## Provider documentation
-
-- Cloudflare Pages: https://developers.cloudflare.com/pages/
-- Custom domains: https://developers.cloudflare.com/pages/configuration/custom-domains/
-- Turnstile: https://developers.cloudflare.com/turnstile/
-- Resend: https://resend.com/docs
-- Purelymail: https://purelymail.com/ and https://purelymail.com/pricing
-- Zoho alternative: https://www.zoho.com/mail/zohomail-pricing.html
-- ICO guidance: https://ico.org.uk/for-organisations/
+- [Git builds](https://developers.cloudflare.com/workers/ci-cd/builds/) and [custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+- [Email setup](https://developers.cloudflare.com/email-service/get-started/send-emails/), [subdomains](https://developers.cloudflare.com/email-service/configuration/subdomains/) and [verified destinations](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)
+- [Turnstile plans](https://developers.cloudflare.com/turnstile/plans/) and [server validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
+- [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) and [limits](https://developers.cloudflare.com/workers/platform/limits/)

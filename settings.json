@@ -1,0 +1,11 @@
+{
+  "live": false,
+  "controller": "",
+  "businessAddress": "",
+  "mailProvider": "",
+  "transferDetails": "",
+  "sessionDetails": "",
+  "retentionDays": 90,
+  "turnstileSiteKey": "",
+  "reviewDate": "13 December 2026"
+}
